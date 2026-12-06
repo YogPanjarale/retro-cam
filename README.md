@@ -24,7 +24,7 @@ There are two versions:
 
 ## Web app
 
-Hosted on GitHub Pages: `https://<your-username>.github.io/<repo-name>/`
+**Try it: https://yogpanjarale.github.io/retro-cam/**
 
 Open it, tap **turn on camera**, allow camera and mic, and press **● REC** (or Space).
 Keyboard: `Space` record/stop · `C` cam off/on · `F` flip camera.
@@ -63,7 +63,13 @@ Recordings are saved to `recordings/journal_YYYY-MM-DD_HH-MM-SS.mp4`.
 ## Hosting on GitHub Pages
 
 The workflow in `.github/workflows/pages.yml` publishes `web/index.html` and `web/vendor/` on every push to `main`.
-One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+One-time setup:
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. **Actions → Deploy to GitHub Pages → Run workflow** (or push to `main`).
+
+> If the site shows this README instead of the app, Pages is still set to **Deploy from a branch**. That mode serves the repo root, which has no `index.html`, so GitHub renders `README.md` instead. Switch the source to **GitHub Actions** and run the workflow again.
 
 ## Credits
 
