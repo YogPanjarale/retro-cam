@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161412">
+<title>Retro Journal Cam</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<style>
+:root{--bg:#161412;--panel:#221f1b;--field:#2e2a24;--fg:#e8dcc4;--amber:#ffb000;--red:#ff3b30;--dim:#7a6f5e;--edge:#3a342c;
+  --mono:Consolas,"Cascadia Mono",ui-monospace,Menlo,"Roboto Mono",monospace;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--mono);overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,660px) minmax(0,330px);gap:16px;justify-content:center;padding:14px}
+h1{margin:0;color:var(--amber);font:700 22px/1.2 var(--mono)}
+.sub{margin:2px 0 10px;color:var(--dim)}
+.screen{position:relative;background:#000;border:3px solid var(--edge);aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden}
+.screen.portrait{aspect-ratio:9/16;max-height:72vh;margin:auto}.screen.square{aspect-ratio:1;max-height:72vh;margin:auto}
+#out{width:100%;height:100%;object-fit:contain;display:block}#out.px{image-rendering:pixelated}
+#osdRec{position:absolute;top:10px;left:12px;display:none;align-items:center;gap:8px;color:#fff;font:26px/1 VT323,var(--mono);text-shadow:2px 2px #000;pointer-events:none}
+#osdRec i{width:14px;height:14px;border-radius:50%;background:var(--red);animation:blink 1s steps(2) infinite}
+#osdCam{position:absolute;inset:0;display:none;place-content:center;color:var(--amber);font:34px/1 VT323,var(--mono);text-shadow:2px 2px #000;pointer-events:none}
+#out.frozen{filter:brightness(.45) saturate(.4)}
+#cam.lit{background:var(--amber);color:var(--bg)}#cam:disabled{opacity:.4}
+@keyframes blink{50%{opacity:0}}@media(prefers-reduced-motion:reduce){#osdRec i{animation:none}}
+#power{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;padding:16px}
+#power small{color:var(--dim);max-width:40ch}
+.bar{display:flex;align-items:center;gap:14px;margin-top:10px;flex-wrap:wrap}
+.btn{border:0;cursor:pointer;min-height:44px;padding:0 16px;background:var(--field);color:var(--amber)}
+.btn:hover{background:#3a342c}
+#rec{background:var(--red);color:#fff;font-weight:700;font-size:18px;width:130px;min-height:50px}
+#rec:hover{background:#c42d24}#rec.on{background:var(--edge);color:var(--fg)}#rec:disabled{opacity:.4;cursor:not-allowed}
+#powerBtn{color:var(--bg);background:var(--amber);font-weight:700}
+#timer{font:700 26px/1 var(--mono)}#timer.live{color:var(--red)}
+#size{color:var(--dim)}
+.right{margin-left:auto;display:flex;align-items:flex-end;gap:10px}
+.mic{text-align:right;color:var(--dim)}.meter{width:90px;height:12px;background:var(--field)}
+.meter i{display:block;height:100%;width:0;background:#4cd964}
+.icon{width:44px;height:44px;padding:0;display:grid;place-items:center}.icon svg{width:20px;height:20px}
+fieldset{background:var(--panel);border:1px solid var(--dim);padding:8px 10px 10px;margin:0 0 10px}
+legend{color:var(--amber);font-weight:700;padding:0 4px}
+.row{display:grid;grid-template-columns:11ch minmax(0,1fr);align-items:center;margin:4px 0}
+select{width:100%;min-height:34px;background:var(--field);border:1px solid var(--dim);padding:0 6px;font-size:14px}
+input#place{width:100%;min-height:34px;background:var(--field);border:1px solid var(--dim);padding:0 6px;font-size:14px}
+.place{display:flex;gap:6px}.place .btn{min-height:34px;padding:0 10px}
+select:disabled{color:var(--dim);background:#1e1c19}
+.check{display:flex;align-items:center;gap:8px;min-height:30px;cursor:pointer}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--amber)}
+#est{color:var(--amber);font-weight:700;font-size:15px;margin:2px 0 10px;white-space:pre-line}
+#tapes{list-style:none;margin:0;padding:0;background:var(--field);max-height:260px;overflow:auto}
+#tapes li{display:flex;align-items:center;gap:6px;padding:2px 2px 2px 8px;border-bottom:1px solid var(--panel)}
+#tapes li .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tapes li .s{color:var(--dim);white-space:nowrap}
+#tapes li button{background:none;border:0;color:var(--amber);cursor:pointer;min-height:34px;padding:0 6px}
+#tapes li button:hover{background:var(--edge)}
+#tapes li button.arm{background:var(--red);color:#fff}
+#tapes .empty{color:var(--dim);padding:10px 8px}
+#storage{color:var(--dim);margin-top:6px;font-size:12px}
+:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+dialog{border:3px solid var(--edge);padding:0;background:#000;max-width:min(900px,94vw);width:100%;color:var(--fg)}
+dialog::backdrop{background:#000c}dialog video{width:100%;max-height:80vh;display:block}
+dialog .top{display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:4px 4px 4px 10px;color:var(--amber)}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--dim);color:var(--fg);padding:8px 14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+@media(max-width:1020px){.app{grid-template-columns:minmax(0,660px)}}
+@media(max-width:600px){input#place{min-height:40px;font-size:16px}.app{padding:10px}.meter{width:80px}#rec{width:120px}select{min-height:40px;font-size:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section>
+    <h1>◉ RETRO JOURNAL CAM</h1>
+    <p class="sub">your daily tape, small enough to keep forever</p>
+    <div class="screen" id="screen">
+      <canvas id="out" width="854" height="480"></canvas>
+      <div id="osdRec"><i></i>REC</div>
+      <div id="osdCam">CAM PAUSED</div>
+      <div id="power">
+        <button class="btn" id="powerBtn">turn on camera</button>
+        <small id="powerMsg">camera &amp; mic stay on this device · tapes are saved in this browser</small>
+      </div>
+    </div>
+    <div class="bar">
+      <button id="rec" disabled>●  REC</button>
+      <div><div id="timer">00:00:00</div><div id="size">ready  ·  space = rec  ·  c = cam</div></div>
+      <div class="right">
+        <button class="btn" id="cam" disabled title="Turn camera off/on (C)">cam off</button>
+        <button class="btn" id="flip" title="Switch front / back camera (F)">flip</button>
+        <div class="mic">MIC<div class="meter"><i id="lvl"></i></div></div>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <fieldset><legend>VIDEO</legend>
+      <label class="row">Shape<select id="shape"><option value="land">Landscape 16:9</option><option value="port">Portrait 9:16</option><option value="square">Square 1:1</option></select></label>
+      <label class="row">Resolution<select id="res"><option value="240">240p</option><option value="360">360p</option><option value="480">480p</option><option value="720">720p</option></select></label>
+      <label class="row">Frame rate<select id="fps"><option>10</option><option>15</option><option>20</option><option>24</option><option>30</option></select></label>
+      <label class="row">Quality<select id="quality"><option value="0.02">Tiny</option><option value="0.035">Small</option><option value="0.055">Balanced</option><option value="0.09">Sharp</option></select></label>
+      <label class="row">Format<select id="format"></select></label>
+      <label class="check"><input type="checkbox" id="still"> Skip still frames</label>
+    </fieldset>
+    <fieldset><legend>AUDIO</legend>
+      <label class="row">Quality<select id="aq"><option value="16">Voice 16 kbps</option><option value="24">Voice+ 24 kbps</option><option value="48">Good 48 kbps</option><option value="96">Hi-Fi 96 kbps</option></select></label>
+      <label class="row">Voice fx<select id="afx"><option>Natural</option><option>Clean voice</option><option>Warm</option><option>Old radio</option><option>Cassette</option></select></label>
+    </fieldset>
+    <fieldset><legend>LOOK</legend>
+      <label class="row">Effect<select id="fx"></select></label>
+      <label class="check"><input type="checkbox" id="stamp"> Date stamp</label>
+      <label class="check"><input type="checkbox" id="tzShow"> Show timezone</label>
+      <label class="row">Timezone<select id="tz"></select></label>
+      <label class="check"><input type="checkbox" id="locShow"> Location stamp</label>
+      <div class="row"><span>Place</span><div class="place"><input id="place" maxlength="40" placeholder="type a place, or tap gps" autocomplete="off"><button class="btn" id="gps" type="button" title="Fill in my GPS coordinates (stays on this device)">gps</button></div></div>
+      <label class="check"><input type="checkbox" id="mirror"> Mirror</label>
+    </fieldset>
+    <div id="est"></div>
+    <fieldset><legend>TAPES</legend>
+      <ul id="tapes"></ul>
+      <div id="storage"></div>
+    </fieldset>
+  </aside>
+</div>
+
+<dialog id="player"><div class="top"><span id="pTitle"></span><button class="btn" id="pClose">close</button></div><video id="pVideo" controls playsinline></video></dialog>
+<div id="toast" role="status"></div>
+
+<script src="vendor/mp4-muxer.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const ICON = {
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg>',
+  down:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+  del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+};
+const EFFECTS = ['None','VHS','Camcorder','Sepia','Noir film','Green CRT','8-bit','70s film'];
+const FORMATS = [
+  {label:'MP4 (shares everywhere)', ext:'mp4', types:['video/mp4;codecs="avc1.640028,mp4a.40.2"','video/mp4;codecs="avc1.4d002a,mp4a.40.2"','video/mp4;codecs="avc1,mp4a.40.2"','video/mp4;codecs="avc1,opus"','video/mp4']},
+  {label:'WebM (best quality per MB)', ext:'webm', types:['video/webm;codecs="vp9,opus"','video/webm;codecs="vp8,opus"','video/webm']}
+].map(f => ({...f, type: window.MediaRecorder ? f.types.find(t => MediaRecorder.isTypeSupported(t)) : null})).filter(f => f.type);
+if ('VideoEncoder' in window && 'AudioEncoder' in window && 'AudioWorkletNode' in window && window.Mp4Muxer) FORMATS.unshift({label:'MP4 · smart (recommended)', ext:'mp4', smart:true, type:'video/mp4'});
+const DEF = {shape:'land',res:'480',fps:'15',quality:'0.055',format:0,aq:'24',afx:'Clean voice',fx:'VHS',stamp:true,mirror:true,still:true,tzShow:true,tz:'device',locShow:false,place:''};
+let cfg = {...DEF};
+try { cfg = {...DEF, ...JSON.parse(localStorage.getItem('rjc') || '{}')}; } catch {}
+const saveCfg = () => { try { localStorage.setItem('rjc', JSON.stringify(cfg)); } catch {} };
+
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); };
+const fmtSize = b => b < 1e9 ? (b/1e6).toFixed(1) + ' MB' : (b/1e9).toFixed(2) + ' GB';
+const fmtTime = s => { s = Math.floor(s); return [s/3600, s%3600/60, s%60].map(n => String(Math.floor(n)).padStart(2,'0')).join(':'); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isPhone = () => matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+
+/* ---------- settings UI ---------- */
+$('format').innerHTML = FORMATS.length ? FORMATS.map((f,i) => `<option value="${i}">${f.label}</option>`).join('') : '<option>Recording not supported here</option>';
+if (cfg.format >= FORMATS.length) cfg.format = 0;
+for (const id of ['shape','res','fps','quality','format','aq','afx']) {
+  $(id).value = cfg[id];
+  $(id).addEventListener('change', () => { cfg[id] = id === 'format' ? +$(id).value : $(id).value; saveCfg(); applySize(); estimate(); if (id === 'afx') buildAudio(); });
+}
+$('fx').innerHTML = EFFECTS.map(e => `<option>${e}</option>`).join('');
+$('fx').value = cfg.fx;
+$('fx').addEventListener('change', () => { cfg.fx = $('fx').value; saveCfg(); });
+for (const id of ['stamp','mirror','still','tzShow','locShow']) { $(id).checked = cfg[id]; $(id).addEventListener('change', () => { cfg[id] = $(id).checked; saveCfg(); }); }
+
+function dims() {
+  const s = +cfg.res, l = Math.round(s * 16 / 9 / 2) * 2;
+  return cfg.shape === 'port' ? [s, l] : cfg.shape === 'square' ? [s, s] : [l, s];
+}
+const videoKbps = () => { const [w,h] = dims(); return Math.max(80, w * h * +cfg.fps * +cfg.quality / 1000); };
+function estimate() {
+  const mb = (videoKbps() + +cfg.aq) * 3600 / 8 / 1000;
+  const smart = FORMATS[cfg.format] && FORMATS[cfg.format].smart;
+  $('est').textContent = `≈ ${Math.round(mb)} MB per hour${smart ? ' if moving' : ''}\n≈ ${(mb * 365 / 1000).toFixed(1)} GB per year (1 h/day)` + (smart ? '\nsitting still / cam off: far less' : '');
+}
+
+/* ---------- date / timezone / location stamp ---------- */
+const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [];
+$('tz').innerHTML = `<option value="device">Device (${esc(deviceTz)})</option>` + zones.map(z => `<option>${esc(z)}</option>`).join('');
+$('tz').value = zones.includes(cfg.tz) ? cfg.tz : 'device';
+let fmtD, fmtT, fmtZ;
+function makeFormatters() {
+  const o = cfg.tz !== 'device' && zones.includes(cfg.tz) ? {timeZone: cfg.tz} : {};
+  fmtD = new Intl.DateTimeFormat('en-US', {month: 'short', day: '2-digit', year: 'numeric', ...o});
+  fmtT = new Intl.DateTimeFormat('en-GB', {hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, ...o});
+  fmtZ = new Intl.DateTimeFormat('en-US', {timeZoneName: 'short', ...o});
+}
+makeFormatters();
+$('tz').addEventListener('change', () => { cfg.tz = $('tz').value; saveCfg(); makeFormatters(); });
+function stampLines() {
+  const lines = [];
+  if (cfg.locShow && cfg.place.trim()) lines.push(cfg.place.trim().toUpperCase().slice(0, 28));
+  if (cfg.stamp) {
+    const d = new Date();
+    lines.push(fmtD.format(d).toUpperCase().replace(',', ''));
+    let t = fmtT.format(d);
+    if (cfg.tzShow) { const z = fmtZ.formatToParts(d).find(p => p.type === 'timeZoneName'); if (z) t += ' ' + z.value; }
+    lines.push(t);
+  }
+  return lines;
+}
+$('place').value = cfg.place;
+$('place').addEventListener('input', () => { cfg.place = $('place').value; saveCfg(); });
+$('gps').onclick = () => {
+  if (!navigator.geolocation) return toast('location not available in this browser');
+  $('gps').textContent = '…';
+  navigator.geolocation.getCurrentPosition(pos => {
+    const {latitude: la, longitude: lo} = pos.coords;
+    const name = `${Math.abs(la).toFixed(3)}°${la >= 0 ? 'N' : 'S'} ${Math.abs(lo).toFixed(3)}°${lo >= 0 ? 'E' : 'W'}`;
+    cfg.place = name; cfg.locShow = true; $('place').value = name; $('locShow').checked = true; saveCfg();
+    $('gps').textContent = 'gps';
+  }, e => { toast('location: ' + e.message); $('gps').textContent = 'gps'; }, {timeout: 10000, maximumAge: 600000});
+};
+
+/* ---------- WebGL effects ---------- */
+const out = $('out'), octx = out.getContext('2d');
+const glc = document.createElement('canvas');
+const gl = glc.getContext('webgl', {premultipliedAlpha:false});
+const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0,1);}';
+const FS = `precision mediump float;
+uniform sampler2D t;uniform vec2 res;uniform float time,mirror;uniform int fx;uniform vec4 crop;varying vec2 v;
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+vec3 tx(vec2 uv){uv=clamp(uv,0.,1.);if(mirror>.5)uv.x=1.-uv.x;return texture2D(t,crop.xy+uv*crop.zw).rgb;}
+float vig(vec2 uv,float s){float r=length(uv*2.-1.)/1.414;return 1.-s*r*r;}
+float grain(){return hash(floor(gl_FragCoord.xy))-.5;}
+float scan(float d){return mod(floor(gl_FragCoord.y),2.)>.5?d:1.;}
+vec3 gray(vec3 c){return vec3(dot(c,vec3(.299,.587,.114)));}
+void main(){vec2 uv=v;vec2 px=1./res;vec3 c;
+ if(fx==1){float ph=mod(time,9.);float yy=1.-uv.y;if(ph<.3){float b=1./14.;float y0=ph/.3*(1.-b);if(yy>y0&&yy<y0+b)uv.x+=.04;}
+  float s=px.x*max(1.,res.x/200.);c=vec3(tx(uv-vec2(s,0)).r,tx(uv).g,tx(uv+vec2(s,0)).b);
+  c=mix(c,gray(c),.25)*vec3(1.06,1.,.94)*scan(.82)+grain()*.04;
+  if(ph<.3){float b=1./14.;float y0=ph/.3*(1.-b);if(yy>y0&&yy<y0+b)c+=.12;}}
+ else if(fx==2){c=tx(uv);c=gray(c)+(c-gray(c))*1.25;c=(c-.5)*1.08+.52;c*=vig(uv,.25);}
+ else if(fx==3){vec3 i=tx(uv);c=vec3(dot(i,vec3(.393,.769,.189)),dot(i,vec3(.349,.686,.168)),dot(i,vec3(.272,.534,.131)));c=c*vig(uv,.55)+grain()*.03;}
+ else if(fx==4){float g=gray(tx(uv)).r*1.35-.137;g*=vig(uv,.6);c=vec3(g+grain()*.07);}
+ else if(fx==5){float g=gray(tx(uv)).r;vec2 o=px*3.;float bl=(gray(tx(uv+o)).r+gray(tx(uv-o)).r+gray(tx(uv+vec2(o.x,-o.y))).r+gray(tx(uv-vec2(o.x,-o.y))).r)/4.;
+  float k=g*.85+bl*.35;c=vec3(k*.2,k,k*.3)*scan(.7)*vig(uv,.5);}
+ else if(fx==6){vec2 b=6.*px;uv=(floor(uv/b)+.5)*b;c=(floor(tx(uv)*255./52.)*52.+26.)/255.;}
+ else if(fx==7){c=tx(uv)*.82+.11;c*=vec3(1.08,1.02,.85);c=mix(c,gray(c),.2)*vig(uv,.45)+grain()*.03;}
+ else c=tx(uv);
+ gl_FragColor=vec4(clamp(c,0.,1.),1);}`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+const uRes = U('res'), uTime = U('time'), uFx = U('fx'), uCrop = U('crop'), uMir = U('mirror');
+gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+for (const [k,val] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
+
+function applySize() {
+  if (rec) return;
+  const [w,h] = dims();
+  out.width = glc.width = w; out.height = glc.height = h;
+  gl.viewport(0, 0, w, h);
+  $('screen').className = 'screen ' + ({port:'portrait',square:'square'}[cfg.shape] || '');
+  out.classList.toggle('px', w < 640);
+}
+
+const video = document.createElement('video');
+video.muted = true; video.playsInline = true;
+function drawFrame() {
+  if (video.readyState < 2) return;
+  const w = out.width, h = out.height, vw = video.videoWidth, vh = video.videoHeight;
+  const va = vw / vh, ta = w / h;
+  const crop = va > ta ? [(1 - ta/va)/2, 0, ta/va, 1] : [0, (1 - va/ta)/2, 1, va/ta];
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+  gl.uniform2f(uRes, w, h); gl.uniform1f(uTime, performance.now() / 1000);
+  gl.uniform1i(uFx, EFFECTS.indexOf(cfg.fx)); gl.uniform4f(uCrop, ...crop);
+  gl.uniform1f(uMir, cfg.mirror ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  octx.drawImage(glc, 0, 0);
+  const lines = stampLines();
+  if (lines.length) {
+    const fs = Math.round(Math.min(w, h) * 0.075);
+    octx.font = `${fs}px VT323, monospace`; octx.textAlign = 'right'; octx.textBaseline = 'alphabetic';
+    lines.forEach((t, i) => {
+      const x = w - w * 0.05, y = h - h * 0.05 - (lines.length - 1 - i) * fs * 1.05;
+      octx.fillStyle = '#000'; octx.fillText(t, x + 2, y + 2);
+      octx.fillStyle = '#ffe15a'; octx.fillText(t, x, y);
+    });
+  }
+}
+/* A worker timer keeps frames flowing even when the tab is in the background. */
+const ticker = new Worker(URL.createObjectURL(new Blob(['let h;onmessage=e=>{clearInterval(h);h=setInterval(()=>postMessage(0),e.data)}'])));
+let camOn = true;
+ticker.onmessage = () => { if (camOn) drawFrame(); meter(); if (rec) rec.tick(); };
+const setTick = () => ticker.postMessage(Math.round(1000 / +cfg.fps));
+$('fps').addEventListener('change', setTick);
+
+/* ---------- camera + mic ---------- */
+let vStream, aStream, facing = 'user', actx, src, analyser, dest, mix, fxNodes = [], tapReady = false;
+const TAP = `class T extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}
+process(i){const c=i[0]&&i[0][0];if(c){let o=0;while(o<c.length){const k=Math.min(c.length-o,4096-this.n);this.b.set(c.subarray(o,o+k),this.n);this.n+=k;o+=k;
+if(this.n===4096){this.port.postMessage(this.b);this.b=new Float32Array(4096);this.n=0}}}return true}}registerProcessor('tap',T)`;
+const videoConstraints = () => ({facingMode: facing, width: {ideal: 1280}, height: {ideal: 720}});
+let cams = [];
+async function listCams() {
+  try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch { cams = []; }
+  $('flip').hidden = cams.length === 1;   // hide only when we know there is just one
+}
+/* Phones can only run one camera at a time: stop the current one first, then ask for the other.
+   'exact' facingMode makes phones really switch; if that fails, pick the other camera by its label/id. */
+async function openVideo(want = facing) {
+  const cur = vStream && vStream.getVideoTracks()[0];
+  const curId = cur && cur.getSettings().deviceId;
+  if (vStream) vStream.getTracks().forEach(t => t.stop());
+  const get = v => navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1280}, height: {ideal: 720}, ...v}});
+  let s;
+  try { s = await get({facingMode: {exact: want}}); }
+  catch {
+    const rx = want === 'environment' ? /back|rear|environment/i : /front|user|face/i;
+    const pick = cams.find(d => rx.test(d.label)) || cams.find(d => d.deviceId !== curId);
+    s = pick ? await get({deviceId: {exact: pick.deviceId}}) : await get({facingMode: want});
+  }
+  vStream = s; video.srcObject = s; await video.play();
+  facing = s.getVideoTracks()[0].getSettings().facingMode || want;
+}
+async function startCamera() {
+  $('powerMsg').textContent = 'asking for camera & mic…';
+  let s;
+  try {
+    s = await navigator.mediaDevices.getUserMedia({video: videoConstraints(),
+      audio: {echoCancellation: false, noiseSuppression: cfg.afx === 'Clean voice', autoGainControl: true}});
+  } catch (e) {
+    $('powerMsg').textContent = !window.isSecureContext ? 'camera needs https:// (or localhost) — open the https link' : 'camera blocked: ' + e.message;
+    return;
+  }
+  vStream = new MediaStream(s.getVideoTracks()); aStream = new MediaStream(s.getAudioTracks());
+  video.srcObject = vStream; await video.play();
+  facing = vStream.getVideoTracks()[0].getSettings().facingMode || facing;
+  listCams();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { actx = new AC({sampleRate: 48000}); src = actx.createMediaStreamSource(aStream); }
+  catch { actx = new AC(); src = actx.createMediaStreamSource(aStream); }
+  await actx.resume();
+  analyser = actx.createAnalyser(); dest = actx.createMediaStreamDestination(); mix = actx.createGain();
+  mix.connect(analyser); mix.connect(dest);
+  if (actx.audioWorklet) { try { await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], {type: 'text/javascript'}))); tapReady = true; } catch {} }
+  buildAudio();
+  camOn = true; paintCam();
+  $('power').hidden = true; $('rec').disabled = !FORMATS.length; $('cam').disabled = false;
+  setTick();
+}
+function buildAudio() {
+  if (!src) return;
+  src.disconnect(); fxNodes.forEach(n => { try { n.disconnect(); n.stop && n.stop(); } catch {} }); fxNodes = [];
+  const a = actx, f = (type, freq, gain) => { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = freq; if (gain != null) b.gain.value = gain; return b; };
+  const comp = (th, ratio) => { const c = a.createDynamicsCompressor(); c.threshold.value = th; c.ratio.value = ratio; return c; };
+  const gain = g => { const n = a.createGain(); n.gain.value = g; return n; };
+  let chain = [];
+  if (cfg.afx === 'Clean voice') chain = [f('highpass', 80), comp(-28, 3), gain(1.4)];
+  if (cfg.afx === 'Warm') chain = [f('highpass', 70), f('lowpass', 9000), f('lowshelf', 200, 3), f('highshelf', 5000, -2)];
+  if (cfg.afx === 'Old radio') chain = [f('highpass', 300), f('lowpass', 3400), comp(-20, 4), gain(2)];
+  if (cfg.afx === 'Cassette') {
+    const d = a.createDelay(0.05); d.delayTime.value = 0.01;
+    const lfo = a.createOscillator(); lfo.frequency.value = 0.6; const depth = gain(0.0015);
+    lfo.connect(depth).connect(d.delayTime); lfo.start(); fxNodes.push(lfo, depth);
+    chain = [f('highpass', 50), f('lowpass', 8000), d];
+  }
+  fxNodes.push(...chain);
+  let node = src; for (const n of chain) node = node.connect(n);
+  node.connect(mix);
+  const tr = aStream && aStream.getAudioTracks()[0];
+  if (tr && tr.applyConstraints) tr.applyConstraints({noiseSuppression: cfg.afx === 'Clean voice'}).catch(() => {});
+}
+const buf = new Float32Array(1024); let level = 0;
+function meter() {
+  if (!analyser) return;
+  analyser.getFloatTimeDomainData(buf);
+  let p = 0; for (const s of buf) p = Math.max(p, Math.abs(s));
+  level = Math.max(p, level * 0.85);
+  $('lvl').style.width = Math.min(100, Math.sqrt(level) * 100) + '%';
+}
+$('powerBtn').onclick = startCamera;
+$('flip').onclick = async () => {
+  if (!vStream || $('flip').disabled) return;
+  const want = facing === 'user' ? 'environment' : 'user';
+  if (!camOn) facing = want;                       // cam off: switch when it turns back on
+  else {
+    $('flip').disabled = true;
+    try { await openVideo(want); }
+    catch (e) { toast('camera switch failed: ' + e.message); try { await openVideo(facing); } catch {} }
+    $('flip').disabled = false;
+  }
+  cfg.mirror = facing === 'user'; $('mirror').checked = cfg.mirror; saveCfg();
+  toast(facing === 'user' ? 'front camera' : 'back camera');
+};
+
+/* CAM OFF: stop the camera (light goes off), freeze the last picture, keep the mic running.
+   While off, no video frames are encoded at all. */
+function paintCam() {
+  $('cam').textContent = camOn ? 'cam off' : 'cam on';
+  $('cam').classList.toggle('lit', !camOn);
+  $('osdCam').style.display = camOn ? 'none' : 'flex';
+  out.classList.toggle('frozen', !camOn);
+}
+async function toggleCam() {
+  if (!vStream || $('cam').disabled) return;
+  if (camOn) { camOn = false; vStream.getTracks().forEach(t => t.stop()); }
+  else {
+    $('cam').disabled = true;
+    try { await openVideo(); camOn = true; } catch (e) { toast('camera failed: ' + e.message); }
+    $('cam').disabled = false;
+  }
+  paintCam();
+}
+$('cam').onclick = toggleCam;
+
+/* ---------- recording ---------- */
+/* Smart engine (WebCodecs): constant-quality H.264, so simple frames cost little, plus
+   still-frame skipping (nothing moved -> no frame at all, min 1 fps). Muxed to MP4. */
+const QP = {'0.02': 38, '0.035': 34, '0.055': 31, '0.09': 27};
+async function pickConfig(list, Enc) {
+  for (const c of list) { try { if ((await Enc.isConfigSupported(c)).supported) return c; } catch {} }
+  return null;
+}
+async function smartRecorder() {
+  const [w, h] = dims(), fps = +cfg.fps, qp = QP[cfg.quality] || 31, sr = actx.sampleRate;
+  const base = {width: w, height: h, framerate: fps, latencyMode: 'quality', avc: {format: 'avc'}};
+  const codecs = ['avc1.640028', 'avc1.4d0028', 'avc1.42002a'];
+  const vcfg = await pickConfig([...codecs.map(codec => ({...base, codec, bitrateMode: 'quantizer'})),
+    ...codecs.map(codec => ({...base, codec, bitrateMode: 'variable', bitrate: Math.round(videoKbps() * 1000)}))], VideoEncoder);
+  const acfg = await pickConfig([{codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: 1, bitrate: +cfg.aq * 1000},
+    {codec: 'opus', sampleRate: sr, numberOfChannels: 1, bitrate: +cfg.aq * 1000}], AudioEncoder);
+  if (!vcfg || !acfg || !tapReady) throw new Error('encoder not supported');
+  const quant = vcfg.bitrateMode === 'quantizer';
+  const muxer = new Mp4Muxer.Muxer({target: new Mp4Muxer.ArrayBufferTarget(),
+    video: {codec: 'avc', width: w, height: h},
+    audio: {codec: acfg.codec === 'opus' ? 'opus' : 'aac', sampleRate: sr, numberOfChannels: 1},
+    fastStart: 'in-memory', firstTimestampBehavior: 'cross-track-offset'});
+  const r = {bytes: 0, frames: 0, skipped: 0, error: null};
+  const fail = e => { r.error = e.message || String(e); };
+  const venc = new VideoEncoder({output: (c, m) => { try { muxer.addVideoChunk(c, m); } catch (e) { fail(e); } r.bytes += c.byteLength; }, error: fail});
+  const aenc = new AudioEncoder({output: (c, m) => { try { muxer.addAudioChunk(c, m); } catch (e) { fail(e); } r.bytes += c.byteLength; }, error: fail});
+  venc.configure(vcfg); aenc.configure(acfg);
+
+  const t0 = performance.now();
+  let samples = 0, aBase = null, lastEncT = -1e9, lastKeyT = -1e9, lastThumb = null;
+  const tap = new AudioWorkletNode(actx, 'tap'), silent = actx.createGain();
+  silent.gain.value = 0; mix.connect(tap); tap.connect(silent); silent.connect(actx.destination);
+  tap.port.onmessage = e => {
+    if (aenc.state !== 'configured') return;
+    const data = e.data;
+    if (aBase === null) aBase = Math.max(0, (performance.now() - t0) * 1000 - data.length / sr * 1e6);
+    const ad = new AudioData({format: 'f32-planar', sampleRate: sr, numberOfFrames: data.length, numberOfChannels: 1,
+      timestamp: Math.round(aBase + samples / sr * 1e6), data});
+    samples += data.length; aenc.encode(ad); ad.close();
+  };
+  const thumb = document.createElement('canvas'); thumb.width = thumb.height = 24;
+  const tctx = thumb.getContext('2d', {willReadFrequently: true});
+
+  r.t0 = t0;
+  r.tick = () => {
+    if (venc.state !== 'configured') return;
+    const now = performance.now();
+    if (r.frames && !camOn) return;              // camera off: frozen, zero bytes
+    if (venc.encodeQueueSize > 4) return;        // encoder busy: drop, don't pile up
+    tctx.drawImage(glc, 0, 0, 24, 24);           // motion check on the picture *before* the date/place stamp
+    const px = tctx.getImageData(0, 0, 24, 24).data;
+    if (cfg.still && lastThumb && now - lastEncT < 1000) {
+      let d = 0; for (let i = 0; i < px.length; i += 4) d += Math.abs(px[i] - lastThumb[i]) + Math.abs(px[i+1] - lastThumb[i+1]) + Math.abs(px[i+2] - lastThumb[i+2]);
+      if (d / (24 * 24 * 3) < 1.2) { r.skipped++; return; }
+    }
+    lastThumb = px; lastEncT = now;
+    const keyFrame = now - lastKeyT > 5000;
+    if (keyFrame) lastKeyT = now;
+    const frame = new VideoFrame(out, {timestamp: Math.round((now - t0) * 1000), duration: Math.round(1e6 / fps)});
+    venc.encode(frame, quant ? {keyFrame, avc: {quantizer: qp}} : {keyFrame});
+    frame.close(); r.frames++;
+  };
+  r.stop = async () => {
+    tap.port.onmessage = null; try { mix.disconnect(tap); tap.disconnect(); silent.disconnect(); } catch {}
+    await venc.flush(); await aenc.flush(); venc.close(); aenc.close();
+    muxer.finalize();
+    return {blob: new Blob([muxer.target.buffer], {type: 'video/mp4'}), ext: 'mp4'};
+  };
+  r.label = quant ? 'smart' : 'smart·vbr';
+  return r;
+}
+/* Fallback engine: MediaRecorder at a target bitrate. Cam off still freezes (no new canvas frames). */
+function legacyRecorder(fmt) {
+  const stream = new MediaStream([...out.captureStream(+cfg.fps).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mr = new MediaRecorder(stream, {mimeType: fmt.type, videoBitsPerSecond: Math.round(videoKbps() * 1000), audioBitsPerSecond: +cfg.aq * 1000});
+  const chunks = [], r = {bytes: 0, error: null, t0: performance.now(), label: 'basic', tick() {}};
+  mr.ondataavailable = e => { if (e.data.size) { chunks.push(e.data); r.bytes += e.data.size; } };
+  mr.start(1000);
+  r.stop = () => new Promise(res => { mr.onstop = () => res({blob: new Blob(chunks, {type: (chunks[0] && chunks[0].type || fmt.type).split(';')[0]}), ext: fmt.ext}); mr.stop(); });
+  return r;
+}
+
+let rec = null, busy = false, wake;
+const lockable = ['shape','res','fps','quality','format','aq','afx'];
+async function startRec() {
+  busy = true; applySize();
+  const fmt = FORMATS[cfg.format];
+  try {
+    if (fmt.smart) {
+      try { rec = await smartRecorder(); }
+      catch (e) { toast('smart mode unavailable, using basic recorder'); rec = legacyRecorder(FORMATS.find(f => !f.smart)); }
+    } else rec = legacyRecorder(fmt);
+  } catch (e) { busy = false; rec = null; return toast('recorder failed: ' + e.message); }
+  busy = false;
+  lockable.forEach(id => $(id).disabled = true);
+  $('rec').classList.add('on'); $('rec').textContent = '■  STOP';
+  $('osdRec').style.display = 'flex'; $('timer').classList.add('live');
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => wake = w).catch(() => {});
+  const ui = setInterval(() => {
+    if (!rec) return clearInterval(ui);
+    $('timer').textContent = fmtTime((performance.now() - rec.t0) / 1000);
+    const total = rec.frames + rec.skipped;
+    const still = rec.label.startsWith('smart') && total ? `  ·  ${Math.round(rec.skipped / total * 100)}% still` : '';
+    $('size').textContent = `rec ${rec.label}  ·  ${fmtSize(rec.bytes)}${camOn ? still : '  ·  cam off'}`;
+    if (rec.error) { toast('encoder error: ' + rec.error); stopRec(); }
+  }, 250);
+}
+async function stopRec() {
+  if (!rec || busy) return;
+  busy = true; $('rec').disabled = true;
+  $('size').textContent = 'finalizing tape…';
+  const r = rec, secs = (performance.now() - r.t0) / 1000;
+  let result;
+  try { result = await r.stop(); } catch (e) { toast('save failed: ' + e.message); }
+  rec = null; busy = false; $('rec').disabled = false;
+  lockable.forEach(id => $(id).disabled = false);
+  $('rec').classList.remove('on'); $('rec').textContent = '●  REC';
+  $('osdRec').style.display = 'none'; $('timer').classList.remove('live'); $('timer').textContent = '00:00:00';
+  if (wake) { wake.release().catch(() => {}); wake = null; }
+  if (!result) return;
+  const {blob, ext} = result;
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `journal_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}.${ext}`;
+  const tape = {id: Date.now(), name, date: d.getTime(), secs, size: blob.size, type: blob.type, blob, look: cfg.fx, place: cfg.locShow ? cfg.place : ''};
+  tapes.unshift(tape); renderTapes();
+  $('size').textContent = `saved ${name}  ·  ${fmtSize(blob.size)}`;
+  try { await put(tape); if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }
+  catch { toast('could not store in browser — save it now'); }
+  showStorage();
+}
+$('rec').onclick = () => { if (busy) return; rec ? stopRec() : startRec(); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('select,input,dialog')) return;
+  if (e.code === 'Space' && !$('rec').disabled) { e.preventDefault(); $('rec').click(); }
+  if (e.code === 'KeyC') toggleCam();
+  if (e.code === 'KeyF' && !$('flip').hidden) $('flip').click();
+});
+window.addEventListener('beforeunload', e => { if (rec) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- tape shelf (IndexedDB) ---------- */
+let db, tapes = [];
+const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const store = mode => db.transaction('tapes', mode).objectStore('tapes');
+const put = t => db ? req(store('readwrite').put(t)) : Promise.reject();
+const del = id => db ? req(store('readwrite').delete(id)) : Promise.resolve();
+async function openDB() {
+  try {
+    const r = indexedDB.open('retro-journal', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('tapes', {keyPath: 'id'});
+    db = await req(r);
+    tapes = (await req(store('readonly').getAll())).sort((a, b) => b.date - a.date);
+  } catch { db = null; }
+  renderTapes(); showStorage();
+}
+async function showStorage() {
+  if (!navigator.storage || !navigator.storage.estimate) return;
+  const {usage, quota} = await navigator.storage.estimate();
+  $('storage').textContent = `stored in this browser · ${fmtSize(usage || 0)} used of ${fmtSize(quota || 0)}`;
+}
+function renderTapes() {
+  if (!tapes.length) { $('tapes').innerHTML = '<li class="empty">no tapes yet</li>'; return; }
+  const sh = isPhone() && navigator.canShare ? 'share' : 'save';
+  const p = n => String(n).padStart(2, '0');
+  $('tapes').innerHTML = tapes.map(t => {
+    const d = new Date(t.date);
+    const label = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    return `<li class="tape" data-id="${t.id}" title="${esc([t.look, t.place, fmtTime(t.secs)].filter(Boolean).join(' · '))}"><span class="t">${label}</span><span class="s">${fmtSize(t.size)}</span><button data-a="play">play</button><button data-a="share">${sh}</button><button data-a="del">del</button></li>`;
+  }).join('');
+}
+function download(file) {
+  const a = document.createElement('a'), url = URL.createObjectURL(file);
+  a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast('Downloading ' + file.name);
+}
+async function share(t) {
+  const file = new File([t.blob], t.name, {type: t.type || 'video/mp4'});
+  if (isPhone() && navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: 'Journal · ' + new Date(t.date).toDateString()}); }
+    catch (e) { if (e.name !== 'AbortError') download(file); }
+  } else download(file);
+}
+$('tapes').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const id = +b.closest('.tape').dataset.id, t = tapes.find(x => x.id === id);
+  if (b.dataset.a === 'play') {
+    const v = $('pVideo'); v.src = URL.createObjectURL(t.blob);
+    $('pTitle').textContent = new Date(t.date).toLocaleString(); $('player').showModal(); v.play().catch(() => {});
+  } else if (b.dataset.a === 'share') share(t);
+  else if (b.dataset.a === 'del') {
+    if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'sure?'; setTimeout(() => { b.classList.remove('arm'); b.textContent = 'del'; }, 3000); return; }
+    tapes = tapes.filter(x => x.id !== id); await del(id); renderTapes(); showStorage(); toast('Tape deleted');
+  }
+});
+const closePlayer = () => { const v = $('pVideo'); v.pause(); URL.revokeObjectURL(v.src); v.removeAttribute('src'); $('player').close(); };
+$('pClose').onclick = closePlayer;
+$('player').addEventListener('cancel', e => { e.preventDefault(); closePlayer(); });
+
+applySize(); estimate(); openDB();
+if (!FORMATS.length) $('powerMsg').textContent = 'this browser cannot record video — try Chrome, Edge or Safari';
+
+}
+</script>
+</body>
+</html>
